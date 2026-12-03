@@ -40,17 +40,49 @@ jobs:
           role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      # terraform.tfvars は gitignore 対象のため example から生成する
-      - name: Create terraform.tfvars from example
-        run: cp terraform.tfvars.example terraform.tfvars
+      # 実値は GitHub の Variables（秘匿が必要なら secrets.* に差し替える）から TF_VAR_* で受け取る。
+      # terraform.tfvars.example はダミー値のためコピーしない。必須変数が未設定、
+      # または example のプレースホルダのままなら plan 前に失敗させ、ダミー値で進めない。
+      - name: Validate required Terraform variables
+        env:
+          TF_VAR_audit_bucket_name: ${{ vars.TF_VAR_AUDIT_BUCKET_NAME }}
+          TF_VAR_app_bucket_name: ${{ vars.TF_VAR_APP_BUCKET_NAME }}
+          TF_VAR_acm_certificate_arn: ${{ vars.TF_VAR_ACM_CERTIFICATE_ARN }}
+          TF_VAR_alarm_email: ${{ vars.TF_VAR_ALARM_EMAIL }}
+        run: |
+          status=0
+          for name in audit_bucket_name app_bucket_name acm_certificate_arn alarm_email; do
+            value="$(printenv "TF_VAR_${name}" || true)"
+            if [ -z "$value" ]; then
+              echo "::error::リポジトリ変数 TF_VAR_${name^^} が未設定です"
+              status=1
+            fi
+          done
+          if [ "$status" -eq 0 ]; then
+            case "$TF_VAR_acm_certificate_arn" in *:123456789012:*)
+              echo "::error::TF_VAR_ACM_CERTIFICATE_ARN が terraform.tfvars.example のダミー値です"; status=1 ;;
+            esac
+            case "$TF_VAR_alarm_email" in *@example.com)
+              echo "::error::TF_VAR_ALARM_EMAIL が terraform.tfvars.example のダミー値です"; status=1 ;;
+            esac
+          fi
+          exit "$status"
 
       - name: terraform init
         run: terraform init -input=false
 
       # tee が plan の失敗を吸わないよう pipefail を有効化
       - name: terraform plan
+        env:
+          TF_VAR_audit_bucket_name: ${{ vars.TF_VAR_AUDIT_BUCKET_NAME }}
+          TF_VAR_app_bucket_name: ${{ vars.TF_VAR_APP_BUCKET_NAME }}
+          TF_VAR_acm_certificate_arn: ${{ vars.TF_VAR_ACM_CERTIFICATE_ARN }}
+          TF_VAR_alarm_email: ${{ vars.TF_VAR_ALARM_EMAIL }}
+          # 任意の変数。未設定（空文字）なら variables.tf の既定値を使う
+          TF_VAR_name_prefix: ${{ vars.TF_VAR_NAME_PREFIX }}
         run: |
           set -o pipefail
+          [ -n "$TF_VAR_name_prefix" ] || unset TF_VAR_name_prefix
           terraform plan -input=false -no-color -out=tfplan | tee plan.txt
 
       # plan 失敗時も出力を summary に残す（init 失敗時は plan.txt が無いのでスキップ）

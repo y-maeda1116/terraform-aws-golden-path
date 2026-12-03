@@ -72,11 +72,21 @@ CI ゲート: `terraform fmt -check` / `terraform validate` / `terraform test`�
 
 ## AWS で使う（bootstrap）
 
-デプロイ設定は example から生成して実値を設定する（`terraform.tfvars` は gitignore 済みでコミットされない）:
+ローカルでは example から生成して実値を設定する（`terraform.tfvars` は gitignore 済みでコミットされない）:
 
 ```bash
 cp environments/prod/terraform.tfvars.example environments/prod/terraform.tfvars
 ```
+
+GitHub Actions の `Terraform Plan` は example をコピーせず、リポジトリ変数（Settings > Secrets and variables > Actions > Variables）を `TF_VAR_*` として渡す。plan を使う場合は次を設定する。必須変数が未設定、または example のダミー値のままの場合、plan ジョブは失敗する。
+
+| 変数名 | 必須 | 内容 |
+| --- | --- | --- |
+| `TF_VAR_AUDIT_BUCKET_NAME` | 必須 | 監査ログ用 S3 バケット名 |
+| `TF_VAR_APP_BUCKET_NAME` | 必須 | アプリデータ用 S3 バケット名 |
+| `TF_VAR_ACM_CERTIFICATE_ARN` | 必須 | ALB 用 ACM 証明書 ARN |
+| `TF_VAR_ALARM_EMAIL` | 必須 | アラーム通知先メールアドレス |
+| `TF_VAR_NAME_PREFIX` | 任意 | リソース名プレフィックス（未設定なら既定値） |
 
 ### 1. ステートバックエンド
 
