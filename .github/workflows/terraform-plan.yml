@@ -58,14 +58,13 @@ jobs:
               status=1
             fi
           done
-          if [ "$status" -eq 0 ]; then
-            case "$TF_VAR_acm_certificate_arn" in *:123456789012:*)
-              echo "::error::TF_VAR_ACM_CERTIFICATE_ARN が terraform.tfvars.example のダミー値です"; status=1 ;;
-            esac
-            case "$TF_VAR_alarm_email" in *@example.com)
-              echo "::error::TF_VAR_ALARM_EMAIL が terraform.tfvars.example のダミー値です"; status=1 ;;
-            esac
-          fi
+          # 未設定があってもダミー値の検証を必ず実行し、エラーをまとめて報告する
+          case "$TF_VAR_acm_certificate_arn" in *:123456789012:*)
+            echo "::error::TF_VAR_ACM_CERTIFICATE_ARN が terraform.tfvars.example のダミー値です"; status=1 ;;
+          esac
+          case "$TF_VAR_alarm_email" in *@example.com)
+            echo "::error::TF_VAR_ALARM_EMAIL が terraform.tfvars.example のダミー値です"; status=1 ;;
+          esac
           exit "$status"
 
       - name: terraform init
